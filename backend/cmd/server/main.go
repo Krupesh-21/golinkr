@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"github.com/Krupesh-21/golinkr/internal/db"
+	"github.com/Krupesh-21/golinkr/pkg/middleware"
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+	chimw "github.com/go-chi/chi/v5/middleware"
+	"golang.org/x/time/rate"
 )
 
 func main() {
@@ -33,9 +35,11 @@ func main() {
 	}
 
 	router := chi.NewRouter()
-	router.Use(middleware.Logger)
-	router.Use(middleware.Recoverer)
-	router.Use(middleware.Heartbeat("/ping")) // health check
+	limiter := middleware.NewIPRateLimiter(rate.Every(time.Minute / 10),3)
+	router.Use(middleware.RateLimit(limiter))
+	router.Use(chimw.Logger)
+	router.Use(chimw.Recoverer)
+	router.Use(chimw.Heartbeat("/ping")) // health check
 
 	router.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		_,err := db.Get()
