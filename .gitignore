@@ -24,6 +24,16 @@ profile.cov
 go.work
 go.work.sum
 
+# SQLite databases and journals
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+
+# Optional: ignore the whole data folder if you don't want any temp files there
+data/
+
 # env file
 .env
 .env.*
