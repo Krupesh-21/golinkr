@@ -26,7 +26,40 @@ go.work.sum
 
 # env file
 .env
+.env.*
 
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Node.js/React additions
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+
+# Build outputs (Vite, CRA, etc.)
+dist/
+build/
+.next/
+out/
+.svelte-kit/
+
+# Logs and caches
+logs
+*.log
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+*.tsbuildinfo
+
+# TypeScript and testing
+.nyc_output
+coverage/
+*.lcov
+
+# Yarn specific
+.yarn-integrity
+.pnp.*
