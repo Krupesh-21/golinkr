@@ -24,3 +24,8 @@ A full-stack URL shortener built with Go (backend) and React (frontend), showcas
 - [TBD: E.g., Context for graceful shutdown prevents resource leaks in servers.]
 
 ## Next: DB Schema Design
+
+### Database
+- Uses pure-Go SQLite (`modernc.org/sqlite`) for zero-dependency persistence
+- Database file (`data/golinkr.db`) is **gitignore**'d — schema is applied on startup via code
+- Production uses persistent volume (Render/Fly.io); local dev starts empty
