@@ -75,6 +75,8 @@ func InitSchema(ctx context.Context) error {
 		return err
 	}
 
+	// InitSchema creates tables, indexes, and initializes the ID counter.
+// All statements are idempotent (safe to run multiple times).
 	_, err = db.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS links (
 			id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -82,11 +84,20 @@ func InitSchema(ctx context.Context) error {
 			original_url TEXT NOT NULL,
 			created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
 			expires_at  DATETIME,               -- NULL = never expires
-			click_count INTEGER DEFAULT 0
+			click_count INTEGER DEFAULT 0,
+			last_visited DATETIME DEFAULT NULL
+		);
+
+		CREATE TABLE IF NOT EXISTS counters (
+			name  TEXT PRIMARY KEY,
+			value INTEGER NOT NULL DEFAULT 0
 		);
 
 		CREATE INDEX IF NOT EXISTS idx_expires_at ON links(expires_at);
 		CREATE INDEX IF NOT EXISTS idx_short_code ON links(short_code);
+
+		-- Ensure our link ID counter exists (starts at 0)
+		INSERT OR IGNORE INTO counters (name, value) VALUES ('link_id', 0);
 	`)
 
 	if err != nil {

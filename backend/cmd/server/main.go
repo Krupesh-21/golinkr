@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -11,8 +12,10 @@ import (
 
 	"github.com/Krupesh-21/golinkr/internal/db"
 	"github.com/Krupesh-21/golinkr/pkg/middleware"
+	"github.com/Krupesh-21/golinkr/pkg/shortener"
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
 	"golang.org/x/time/rate"
 )
 
@@ -23,27 +26,48 @@ func main() {
 		port = ":" + p
 	}
 
-	if _, err := db.Get(); err !=nil{
-		log.Fatalf("Failed to initialize db: %v",err)
+	if _, err := db.Get(); err != nil {
+		log.Fatalf("Failed to initialize db: %v", err)
 	}
 	defer db.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := db.InitSchema(ctx); err !=nil{
-		log.Fatalf("Failed to init schema: %v",err)
+	if err := db.InitSchema(ctx); err != nil {
+		log.Fatalf("Failed to init schema: %v", err)
+	}
+
+	svc, err := shortener.NewService()
+	if err != nil {
+		log.Fatalf("Failed to create shortener service: %v", err)
 	}
 
 	router := chi.NewRouter()
-	limiter := middleware.NewIPRateLimiter(rate.Every(time.Minute / 10),3)
-	router.Use(middleware.RateLimit(limiter))
+
+	limiter := middleware.NewIPRateLimiter(rate.Every(time.Minute/10), 3)
+
+	router.Use(cors.Handler(cors.Options{
+		AllowedOrigins: []string{"http://localhost:3000", "http://localhost:5173"},
+		AllowedMethods: []string{"GET","POST","PUT","DELETE","OPTIONS"},
+		AllowedHeaders: []string{"Accept", "Authorization","Content-Type","X-CSRF-Token"},
+		ExposedHeaders: []string{"Link"},
+		AllowCredentials: false,
+		MaxAge: 300,
+	}))
+
 	router.Use(chimw.Logger)
 	router.Use(chimw.Recoverer)
+	router.Use(middleware.RateLimit(limiter))
 	router.Use(chimw.Heartbeat("/ping")) // health check
 
+	router.Post("/api/shorten", svc.HandleShorten)
+	router.Get("/api/stats/{code}", svc.HandleGetStats)
+
+	router.Get("/{code}", svc.HandleRedirect)
+
 	router.Get("/health", func(w http.ResponseWriter, r *http.Request) {
-		_,err := db.Get()
-		if err !=nil{
+		_, err := db.Get()
+		if err != nil {
 			http.Error(w, "Database unavailable", http.StatusServiceUnavailable)
 			return
 		}
@@ -56,6 +80,24 @@ func main() {
 		w.Write([]byte("Hello from GoLinkr!"))
 	})
 
+	router.Get("/debug/expiry", func(w http.ResponseWriter, r *http.Request) {
+    count, err := svc.DeleteExpired(r.Context())
+    if err != nil {
+        http.Error(w, fmt.Sprintf("Error: %v", err), 500)
+        return
+    }
+    fmt.Fprintf(w, "Deleted %d expired links\n", count)
+})
+
+	// 	router.Get("/test-shorten", func(w http.ResponseWriter, r *http.Request) {
+	// 	code, err := shortener.Shorten(r.Context(), "https://example.com", 30)
+	// 	if err != nil {
+	// 		http.Error(w, err.Error(), 500)
+	// 		return
+	// 	}
+	// 	fmt.Fprintf(w, "Short code: %s\n", code)
+	// })
+
 	server := &http.Server{
 		Addr:         port,
 		Handler:      router,
@@ -63,6 +105,23 @@ func main() {
 		WriteTimeout: 30 * time.Second,
 		IdleTimeout:  30 * time.Second,
 	}
+	expiryCtx, expiryCancel := context.WithCancel(context.Background())
+
+	go func ()  {
+		ticker := time.NewTicker(5*time.Second)
+		defer ticker.Stop()
+
+		for{
+			select{
+			case <- expiryCtx.Done():
+				log.Println("Expiry job shutting down")
+			case <-ticker.C:
+				if _, err := svc.DeleteExpired(expiryCtx); err !=nil{
+					log.Printf("Expiry job error: %v",err)
+				}
+			}
+		}
+	}()
 
 	// starting server in go routine so that we can handle shutdown
 	go func() {
@@ -78,9 +137,17 @@ func main() {
 	<-quit
 	log.Println("Shutting server down...")
 
-	
+	expiryCancel()
+
 	if err := server.Shutdown(ctx); err != nil {
 		log.Fatalf("Server forced shutdown: %v", err)
+	}
+
+	finalCtx, finalCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer finalCancel()
+
+	if _, err := svc.DeleteExpired(finalCtx);err !=nil{
+		log.Printf("Final expiry run failed: %v",err)
 	}
 	log.Println("Server stopped gracefully")
 }
