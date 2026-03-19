@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans:
+    "JetBrains Mono", ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+
+  --color-background: rgb(var(--background));
+  --color-surface: rgb(var(--surface));
+  --color-heading: rgb(var(--heading));
+  --color-paragraph: rgb(var(--paragraph));
+  --color-button: rgb(var(--button));
+  --color-button-text: rgb(var(--button-text));
+  --color-highlight: rgb(var(--highlight));
+  --color-stroke: rgb(var(--stroke));
+  --color-secondary: rgb(var(--secondary));
+  --color-tertiary: rgb(var(--tertiary));
+  --color-border: rgb(var(--border));
+}
+
+@layer base {
+  :root {
+    --background: 248 247 244; /* #f8f7f4 */
+    --surface: 255 255 255; /* #ffffff */
+    --heading: 8 6 13; /* #08060d */
+    --paragraph: 107 99 117; /* #6b6375 */
+    --button: 255 137 6; /* #ff8906 */
+    --button-text: 255 255 255; /* #ffffff */
+    --highlight: 255 137 6; /* #ff8906 */
+    --stroke: 0 0 0; /* black */
+    --secondary: 242 95 76; /* #f25f4c */
+    --tertiary: 229 49 112; /* #e53170 */
+    --border: 229 228 224; /* #e5e4e0 */
+
+    color-scheme: light;
+  }
+
+  .dark {
+    --background: 15 14 23; /* #0f0e17 */
+    --surface: 26 25 37; /* #1a1925 */
+    --heading: 255 255 255; /* #ffffff */
+    --paragraph: 167 169 190; /* #a7a9be */
+    --button: 255 137 6; /* #ff8906 */
+    --button-text: 255 255 255; /* #ffffff */
+    --highlight: 255 137 6; /* #ff8906 */
+    --stroke: 0 0 0; /* black */
+    --secondary: 242 95 76; /* #f25f4c */
+    --tertiary: 229 49 112; /* #e53170 */
+    --border: 47 46 61; /* #2f2e3d */
+
+    color-scheme: dark;
+  }
+
+  html {
+    font-family: "JetBrains Mono", system-ui, sans-serif;
+  }
+
+  body {
+    background-color: rgb(var(--background));
+    color: rgb(var(--paragraph));
+  }
+}
+
+@layer utilities {
+  .ring-accent-var {
+    --tw-ring-color: rgb(var(--accent));
+  }
+}
+
+@layer components {
+  .focus-ring {
+    @apply focus:outline-none focus:ring-2 focus:ring-offset-2;
+    --tw-ring-color: rgb(var(--accent));
+  }
+}
+
+* {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+}
