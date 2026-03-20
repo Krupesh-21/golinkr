@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Krupesh-21/golinkr/config"
+	"github.com/Krupesh-21/golinkr/internal/auth"
 	"github.com/Krupesh-21/golinkr/internal/db"
 	"github.com/Krupesh-21/golinkr/pkg/middleware"
 	"github.com/Krupesh-21/golinkr/pkg/shortener"
@@ -20,9 +22,13 @@ import (
 )
 
 func main() {
-	port := ":8080"
+	cfg, err := config.LoadConfig()
+	 if err != nil {
+        log.Fatal("config error:", err)
+    }
+	port := ""
 
-	if p := os.Getenv("PORT"); p != "" {
+	if p := cfg.Port; p != "" {
 		port = ":" + p
 	}
 
@@ -44,6 +50,12 @@ func main() {
 
 	router := chi.NewRouter()
 
+	jwtService, err := auth.NewJWTService()
+	if err != nil{
+		log.Fatal(err)
+	}
+	authHandlers := auth.NewAuthHandlers(jwtService)
+
 	limiter := middleware.NewIPRateLimiter(rate.Every(time.Minute/10), 3)
 
 	router.Use(cors.Handler(cors.Options{
@@ -60,8 +72,14 @@ func main() {
 	router.Use(middleware.RateLimit(limiter))
 	router.Use(chimw.Heartbeat("/ping")) // health check
 
-	router.Post("/api/shorten", svc.HandleShorten)
-	router.Get("/api/stats/{code}", svc.HandleGetStats)
+	router.Post("/api/auth/register", authHandlers.Register)
+	router.Post("/api/auth/login", authHandlers.Login)
+	router.Post("/api/auth/refresh", authHandlers.Refresh)
+
+	router.Post("/api/auth/logout", jwtService.AuthMiddleware(authHandlers.Logout))
+	router.Post("/api/shorten", jwtService.AuthMiddleware(svc.HandleShorten))
+	router.Get("/api/stats/{code}", jwtService.AuthMiddleware(svc.HandleGetStats))
+	router.Get("/api/links", jwtService.AuthMiddleware(svc.HandleGetAllLinks))
 
 	router.Get("/{code}", svc.HandleRedirect)
 

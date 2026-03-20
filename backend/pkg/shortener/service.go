@@ -233,3 +233,42 @@ func (s *Service) GetStats(ctx context.Context, code string) (*Stats, error) {
 
 	return &st, nil
 }
+
+func (s *Service) GetAllLinks(ctx context.Context)([]Stats, error){
+	var links []Stats
+
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT
+			short_code,
+			original_url,
+			click_count,
+			created_at,
+			expires_at,
+			last_visited 
+		FROM links`,
+	)
+
+	if err !=nil{
+		log.Fatal(err)
+	}
+
+	defer rows.Close()
+
+
+	for rows.Next(){
+		var l Stats
+		err := rows.Scan(&l.ShortCode,&l.OriginalURL, &l.ClickCount, &l.CreatedAt, &l.ExpiresAt, &l.LastVisited)
+
+		if err !=nil{
+			log.Fatal(err)
+		}
+
+		links = append(links, l)
+	}
+
+	if err := rows.Err(); err != nil {
+        return nil, err
+    }
+
+	return links,nil
+}

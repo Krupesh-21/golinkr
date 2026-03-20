@@ -20,6 +20,13 @@ type ShortenResponse struct {
 	ExpiresAt   string `json:"expires_at,omitempty"`
 }
 
+type AllLinksResponse struct {
+	ShortenRequest
+	ID string `json:"id"`
+	ClickCount int `json:"click_count"`
+	LastVisited string `json:"last_visited"`
+}
+
 func respondError(w http.ResponseWriter, code int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
@@ -105,4 +112,21 @@ func (s *Service) HandleGetStats(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(stats)
+}
+
+func (s *Service) HandleGetAllLinks(w http.ResponseWriter, r *http.Request){
+	links,err := s.GetAllLinks(r.Context())
+
+	if err !=nil{
+		log.Printf("Fetch all links error: %v",err)
+		respondError(w, http.StatusInternalServerError, "could not fetch all links")
+		return
+	}
+
+	w.Header().Set("Content-Type","application/json")
+	w.WriteHeader(http.StatusOK)
+	err = json.NewEncoder(w).Encode(links)
+	if err != nil{
+		log.Printf("JSON encode error: %v",err)
+	}
 }

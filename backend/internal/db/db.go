@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Krupesh-21/golinkr/config"
 	_ "modernc.org/sqlite"
 )
 
@@ -21,19 +22,19 @@ var (
 
 func Get() (*sql.DB, error) {
 	once.Do(func() {
-		dbPath := os.Getenv("DB_PATH")
-		if dbPath == "" {
-			dbPath = filepath.Join(".", "data", "golinkr.db")
+		cfg, err := config.LoadConfig()
+		if err != nil {
+			log.Fatal("config error:", err)
 		}
 
-		dir := filepath.Dir(dbPath)
+		dir := filepath.Dir(cfg.DBPath)
 
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			errInt = fmt.Errorf("failed tp create DB Directory: %w", err)
 			return
 		}
 
-		dsn := fmt.Sprintf("%s?mode=rwc&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)", dbPath)
+		dsn := fmt.Sprintf("%s?mode=rwc&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)", cfg.DBPath)
 
 		db, err := sql.Open("sqlite", dsn)
 		if err != nil {
@@ -52,7 +53,7 @@ func Get() (*sql.DB, error) {
 		}
 
 		instance = db
-		log.Printf("SQLite connected: %s", dbPath)
+		log.Printf("SQLite connected: %s", cfg.DBPath)
 	})
 
 	if errInt != nil {
@@ -76,8 +77,30 @@ func InitSchema(ctx context.Context) error {
 	}
 
 	// InitSchema creates tables, indexes, and initializes the ID counter.
-// All statements are idempotent (safe to run multiple times).
+	// All statements are idempotent (safe to run multiple times).
 	_, err = db.ExecContext(ctx, `
+		CREATE TABLE IF NOT EXISTS users (
+			id TEXT PRIMARY KEY,
+			email TEXT UNIQUE NOT NULL,
+			password_hash TEXT NOT NULL,
+			token_version INTEGER DEFAULT 0,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+		);
+
+		CREATE TABLE IF NOT EXISTS refresh_tokens (
+			jti TEXT PRIMARY KEY,
+			user_id TEXT NOT NULL,
+			expires_at DATETIME NOT NULL,
+			revoked BOOLEAN DEFAULT FALSE,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+			FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+		);
+
+		CREATE TABLE IF NOT EXISTS blacklisted_tokens (
+			jti TEXT PRIMARY KEY,
+			expires_at DATETIME NOT NULL
+		);
+
 		CREATE TABLE IF NOT EXISTS links (
 			id          INTEGER PRIMARY KEY AUTOINCREMENT,
 			short_code  TEXT NOT NULL UNIQUE,
